@@ -4,7 +4,7 @@
 
 ## v1.1.0 - Unreleased
 
-### Security (HIGH-18, found by Patrick)
+### Security (found by Patrick)
 - New issues start a run only from owners, members and collaborators (like mentions). Before, an issue from anyone
   ran the agent with the API key and the App token in reach, and the action's non-write gate was open (`'*'`).
 - The agent has no shell, no `gh` and no web tools. A fixed step fetches the PR or issue into `.lazy-carl-in/`; the
