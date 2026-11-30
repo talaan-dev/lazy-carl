@@ -81,23 +81,49 @@ jobs:
           path: .lazy-carl
           persist-credentials: false
 
-      - name: Pick the prompt
+      # Symlinks in the checkout could point outside it (e.g. at /proc/self/environ).
+      - name: Drop symlinks from the checkout
+        if: env.HAS_KEY == 'true'
+        run: find . -path ./.lazy-carl -prune -o -type l -print -delete
+
+      # Everything the agent may read about the PR or issue is fetched here, by this step, into
+      # .lazy-carl-in/. The agent itself has no shell and no gh: nothing it can run takes a file
+      # path or an environment variable (Patrick's HIGH-18 review).
+      - name: Gather the PR or issue
         if: env.HAS_KEY == 'true'
         id: prompt
         env:
+          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
           EVENT: ${{ github.event_name }}
           NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
           IS_PR: ${{ github.event.issue.pull_request != null || github.event_name == 'pull_request' }}
           COMMENT_URL: ${{ github.event.comment.html_url }}
+          COMMENT_AUTHOR: ${{ github.event.comment.user.login }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
         run: |
           set -euo pipefail
+          in=.lazy-carl-in
+          mkdir -p "$in" .lazy-carl-out
+          if [ "$IS_PR" = true ]; then
+            gh pr view "$NUMBER" --json number,title,body,author,baseRefName,headRefName,files,commits > "$in/pr.json"
+            gh pr diff "$NUMBER" > "$in/pr.diff"
+            gh pr view "$NUMBER" --comments > "$in/thread.txt"
+            kind="pull request"
+          else
+            gh issue view "$NUMBER" --json number,title,body,author,labels > "$in/issue.json"
+            gh issue view "$NUMBER" --comments > "$in/thread.txt"
+            gh issue list --state all --limit 300 --json number,title,state > "$in/issues.json"
+            kind="issue"
+          fi
+          curl -fsSL https://raw.githubusercontent.com/talaan-dev/docs/main/src/about/where-we-are.md \
+            -o "$in/where-we-are.md" || echo "(not available)" > "$in/where-we-are.md"
           case "$EVENT" in
             pull_request) f=review-pr.md; what="Pull request #$NUMBER in $GITHUB_REPOSITORY." ;;
             issues)       f=triage-issue.md; what="Issue #$NUMBER in $GITHUB_REPOSITORY." ;;
             issue_comment)
               f=mention.md
-              kind=$([ "$IS_PR" = true ] && echo "pull request" || echo "issue")
-              what="The mention is $COMMENT_URL on $kind #$NUMBER in $GITHUB_REPOSITORY." ;;
+              printf '%s\n' "$COMMENT_BODY" > "$in/mention.txt"
+              what="@$COMMENT_AUTHOR mentioned you in $COMMENT_URL on $kind #$NUMBER in $GITHUB_REPOSITORY; their comment is in .lazy-carl-in/mention.txt." ;;
           esac
           {
             echo 'text<<LAZY_CARL_EOF'
@@ -112,17 +138,38 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          github_token: ${{ steps.app.outputs.token || github.token }}
+          # Not used by the agent (it has no gh and no GitHub tools); the action needs one.
+          github_token: ${{ github.token }}
           prompt: ${{ steps.prompt.outputs.text }}
           # Only people with write access start a run (see `if:` above), so the action's own
-          # non-write gate stays closed. A maintainer's mention may look at a fork PR (read as data;
-          # the checkout stays the default branch). The tools below are comment-only either way.
-          allow_fork_prs: ${{ github.event_name == 'issue_comment' && 'true' || 'false' }}
-          # Read the code and talk through gh; nothing that edits, pushes, merges or approves.
-          # File reads stay in the checkout: the process environment (/proc), the runner's files
-          # and temp dirs, and any .env file could hold the API key or the App token. In these rules
-          # `//` starts an absolute path; Read rules also apply to Grep and Glob.
+          # non-write gate stays closed.
+          # The agent reads the checkout and .lazy-carl-in/, and writes one file,
+          # .lazy-carl-out/comment.md, which the next step posts. No shell, no gh, no web: nothing
+          # it can call takes a file path outside the checkout or an environment variable. File
+          # reads outside the checkout are denied (`//` starts an absolute path; Read rules also
+          # apply to Grep and Glob).
           claude_args: >-
             --max-turns 25
-            --allowedTools "Read,Grep,Glob,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh search issues:*)"
-            --disallowedTools "Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Bash(git push:*),Bash(gh pr merge:*),Bash(gh pr review:*),Bash(gh pr close:*),Bash(gh issue close:*),Bash(gh api:*),Bash(gh auth:*),Bash(env:*),Bash(printenv:*),Bash(set:*),Bash(export:*),Read(//proc/**),Read(//sys/**),Read(//etc/**),Read(//run/**),Read(//var/**),Read(//tmp/**),Read(//root/**),Read(//home/runner/.*/**),Read(//home/runner/.*),Read(//home/runner/work/_temp/**),Read(//home/runner/work/_actions/**),Read(//home/runner/work/_tool/**),Read(**/.env*),Read(**/.git/config),Read(**/.lazy-carl/.git/**)"
+            --allowedTools "Read,Grep,Glob,Write(.lazy-carl-out/**),Edit(.lazy-carl-out/**)"
+            --disallowedTools "Bash,MultiEdit,NotebookEdit,WebFetch,WebSearch,Task,Read(//proc/**),Read(//sys/**),Read(//etc/**),Read(//run/**),Read(//var/**),Read(//tmp/**),Read(//root/**),Read(//home/runner/.*/**),Read(//home/runner/.*),Read(//home/runner/work/_temp/**),Read(//home/runner/work/_actions/**),Read(//home/runner/work/_tool/**),Read(**/.env*),Read(**/.git/config),Read(**/.lazy-carl/.git/**)"
+
+      # Posts the agent's text, and nothing else, as one comment. Refuses if it holds a secret.
+      - name: Post the comment
+        if: env.HAS_KEY == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
+          API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+          IS_PR: ${{ github.event.issue.pull_request != null || github.event_name == 'pull_request' }}
+        run: |
+          set -euo pipefail
+          f=.lazy-carl-out/comment.md
+          if [ ! -s "$f" ]; then echo "::notice::no comment written"; exit 0; fi
+          [ -L "$f" ] && { echo "::error::comment file is a symlink"; exit 1; }
+          if grep -qF -- "$API_KEY" "$f" || grep -qF -- "$GH_TOKEN" "$f" \
+            || grep -qE 'sk-ant-|gh[pousr]_[A-Za-z0-9]{20}|github_pat_|-----BEGIN [A-Z ]*PRIVATE KEY' "$f"; then
+            echo "::error::the comment looks like it contains a secret; not posted"; exit 1
+          fi
+          head -c 60000 "$f" > "$f.post"
+          if [ "$IS_PR" = true ]; then gh pr comment "$NUMBER" --body-file "$f.post"
+          else gh issue comment "$NUMBER" --body-file "$f.post"; fi
