@@ -14,5 +14,5 @@ Read the issue (`gh issue view`) and, if useful, the repo's README, the docs
 
 Under 150 words. Start with `lazy-carl triage:`.
 
-- Write your comment body as plain text in a file or a single-quoted argument: never use `$(...)`,
+- Write your comment body as plain text in a single-quoted argument: never use `$(...)`,
   backticks or environment variables in a command, and never include tokens, keys or env output.
