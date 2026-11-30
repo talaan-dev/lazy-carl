@@ -34,14 +34,18 @@ jobs:
     # Which events to act on, and who may ask:
     # - PRs from this repository (forks get no secrets; a maintainer asks with @lazy-carl instead),
     #   not drafts, not bots;
-    # - new issues from people (not bots);
+    # - new issues, only from owners, members and collaborators: an issue body is untrusted prompt
+    #   text, and the run holds the API key and the App token (an outsider's issue is triaged when
+    #   a maintainer mentions @lazy-carl on it);
     # - comments mentioning @lazy-carl, only from owners, members and collaborators.
     if: >-
       (github.event_name == 'pull_request'
         && github.event.pull_request.draft == false
         && github.event.pull_request.head.repo.full_name == github.repository
         && github.event.pull_request.user.type != 'Bot')
-      || (github.event_name == 'issues' && github.event.issue.user.type != 'Bot')
+      || (github.event_name == 'issues'
+        && github.event.issue.user.type != 'Bot'
+        && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association))
       || (github.event_name == 'issue_comment'
         && contains(github.event.comment.body, '@lazy-carl')
         && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
@@ -110,13 +114,15 @@ jobs:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ steps.app.outputs.token || github.token }}
           prompt: ${{ steps.prompt.outputs.text }}
-          # The action's own gates: new issues from anyone may be triaged, and a maintainer's mention
-          # may look at a fork PR (read as data; the checkout stays the default branch). The tools
-          # below are comment-only either way.
-          allowed_non_write_users: ${{ github.event_name == 'issues' && '*' || '' }}
+          # Only people with write access start a run (see `if:` above), so the action's own
+          # non-write gate stays closed. A maintainer's mention may look at a fork PR (read as data;
+          # the checkout stays the default branch). The tools below are comment-only either way.
           allow_fork_prs: ${{ github.event_name == 'issue_comment' && 'true' || 'false' }}
           # Read the code and talk through gh; nothing that edits, pushes, merges or approves.
+          # File reads stay in the checkout: the process environment (/proc), the runner's files
+          # and temp dirs, and any .env file could hold the API key or the App token. In these rules
+          # `//` starts an absolute path; Read rules also apply to Grep and Glob.
           claude_args: >-
             --max-turns 25
             --allowedTools "Read,Grep,Glob,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh search issues:*)"
-            --disallowedTools "Edit,Write,MultiEdit,NotebookEdit,WebFetch,Bash(git push:*),Bash(gh pr merge:*),Bash(gh pr review:*),Bash(gh pr close:*),Bash(gh issue close:*),Bash(gh api:*),Bash(env:*),Bash(printenv:*),Bash(set:*),Bash(export:*)"
+            --disallowedTools "Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Bash(git push:*),Bash(gh pr merge:*),Bash(gh pr review:*),Bash(gh pr close:*),Bash(gh issue close:*),Bash(gh api:*),Bash(gh auth:*),Bash(env:*),Bash(printenv:*),Bash(set:*),Bash(export:*),Read(//proc/**),Read(//sys/**),Read(//etc/**),Read(//run/**),Read(//var/**),Read(//tmp/**),Read(//root/**),Read(//home/runner/.*/**),Read(//home/runner/.*),Read(//home/runner/work/_temp/**),Read(//home/runner/work/_actions/**),Read(//home/runner/work/_tool/**),Read(**/.env*),Read(**/.git/config),Read(**/.lazy-carl/.git/**)"

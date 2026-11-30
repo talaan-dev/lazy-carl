@@ -9,7 +9,7 @@ tests, docs, changelog, related repositories, known issues).
 | Event | What lazy-carl does |
 |---|---|
 | A pull request is opened, reopened or marked ready (not a draft, not from a fork, not a bot); `@lazy-carl-bot review` after more pushes | one review comment: findings by severity (`blocking`, `should-fix`, `nit`) with the smallest fix |
-| An issue is opened | one triage comment: what it understood, the known issue and workaround if any, what information is missing |
+| An issue is opened by an owner, member or collaborator (anyone else's: when a maintainer mentions it) | one triage comment: what it understood, the known issue and workaround if any, what information is missing |
 | A maintainer writes `@lazy-carl-bot ...` on an issue or PR | one reply (explain, re-review, look something up) |
 
 ## Guardrails
@@ -24,10 +24,13 @@ tests, docs, changelog, related repositories, known issues).
   the workflow accepts both spellings.
 - **Who can trigger it.** PR reviews for PRs from this repository only (forks get no secrets); on a
   fork PR a maintainer asks with `@lazy-carl-bot review`, and the fork's code is read as data, never
-  checked out. Mentions only from owners, members and collaborators. Issue triage for anyone. Drafts
-  and bots are skipped.
-- **No leaks through comments.** Commands that print the environment are blocked, and the prompts
-  forbid `$(...)`, backticks and variables in what it posts.
+  checked out. Mentions and new-issue triage only from owners, members and collaborators: an
+  outsider's issue is triaged when a maintainer writes `@lazy-carl-bot triage` on it. Drafts and bots
+  are skipped. (Before v1.1, any new issue started a run with the API key and the App token in reach.)
+- **No leaks through comments.** Commands that print the environment (and `gh auth`, `gh api`) are
+  blocked, file reads stay in the checkout (`/proc`, `/etc`, the runner's home and temp directories
+  and any `.env` file are denied), and the prompts forbid `$(...)`, backticks and variables in what
+  it posts.
 - **Cost limits.** 25 turns and 15 minutes per run; one review per PR when it opens (not on every
   push); a newer review cancels an older one, a mention never cancels a review.
 - **Off until you turn it on.** Without the `ANTHROPIC_API_KEY` secret every run is skipped with a
