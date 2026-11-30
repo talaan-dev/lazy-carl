@@ -84,7 +84,7 @@ jobs:
       # Symlinks in the checkout could point outside it (e.g. at /proc/self/environ).
       - name: Drop symlinks from the checkout
         if: env.HAS_KEY == 'true'
-        run: find . -path ./.lazy-carl -prune -o -type l -print -delete
+        run: find . -type l -not -path "./.lazy-carl/*" -print -delete
 
       # Everything the agent may read about the PR or issue is fetched here, by this step, into
       # .lazy-carl-in/. The agent itself has no shell and no gh: nothing it can run takes a file
