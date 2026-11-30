@@ -32,6 +32,8 @@ tests, docs, changelog, related repositories, known issues).
   (`/proc`, `/etc`, the runner's home and temp directories and any `.env` file are denied), symlinks
   are removed from the checkout, and the posting step refuses a comment that contains the API key,
   the token or anything shaped like a key.
+- **Untrusted text still reaches it**, e.g. other people's issue titles (for duplicates). With no way
+  out but one comment, the worst it can do is post a misleading one.
 - **Mention it only on what you have read.** A maintainer's `@lazy-carl-bot` on an outsider's issue
   or a fork PR hands their text to the agent; it is treated as data, but read it first.
 - **Versions.** `v1` is a moving tag (it follows the latest v1.x, security fixes included); pin a

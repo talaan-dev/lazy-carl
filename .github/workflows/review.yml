@@ -145,12 +145,12 @@ jobs:
           # non-write gate stays closed.
           # The agent reads the checkout and .lazy-carl-in/, and writes one file,
           # .lazy-carl-out/comment.md, which the next step posts. No shell, no gh, no web: nothing
-          # it can call takes a file path outside the checkout or an environment variable. File
-          # reads outside the checkout are denied (`//` starts an absolute path; Read rules also
-          # apply to Grep and Glob).
+          # it can call takes a file path outside the checkout or an environment variable. Reads are
+          # allowed only inside the checkout (`./**`; anything else can't be approved here), and the
+          # denies below are a second layer (`//` starts an absolute path).
           claude_args: >-
             --max-turns 25
-            --allowedTools "Read,Grep,Glob,Write(.lazy-carl-out/**),Edit(.lazy-carl-out/**)"
+            --allowedTools "Read(./**),Grep(./**),Glob(./**),Write(.lazy-carl-out/**),Edit(.lazy-carl-out/**)"
             --disallowedTools "Bash,MultiEdit,NotebookEdit,WebFetch,WebSearch,Task,Read(//proc/**),Read(//sys/**),Read(//etc/**),Read(//run/**),Read(//var/**),Read(//tmp/**),Read(//root/**),Read(//home/runner/.*/**),Read(//home/runner/.*),Read(//home/runner/work/_temp/**),Read(//home/runner/work/_actions/**),Read(//home/runner/work/_tool/**),Read(**/.env*),Read(**/.git/config),Read(**/.lazy-carl/.git/**)"
 
       # Posts the agent's text, and nothing else, as one comment. Refuses if it holds a secret.
