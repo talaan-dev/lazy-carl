@@ -2,7 +2,7 @@
 
 `v1` is a moving tag: it points at the latest v1.x release. Pin a commit SHA for an immutable version.
 
-## v1.1.0 - Unreleased
+## v1.1.0 - 2026-12-01
 
 ### Security (found by Patrick)
 - New issues start a run only from owners, members and collaborators (like mentions). Before, an issue from anyone
