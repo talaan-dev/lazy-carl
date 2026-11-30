@@ -3,6 +3,11 @@
 name: lazy-carl
 on:
   workflow_call:
+    inputs:
+      rules_ref:
+        description: "Ref of talaan-dev/lazy-carl whose prompts to use (callers: leave the default)"
+        type: string
+        default: v1
     secrets:
       ANTHROPIC_API_KEY:
         required: false
@@ -21,10 +26,11 @@ jobs:
   lazy-carl:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # One run per PR or issue at a time; a newer push cancels the older review.
+    # One run per event kind and PR/issue; only a newer push cancels an older review (a mention never
+    # cancels a review, nor one mention another).
     concurrency:
-      group: lazy-carl-${{ github.repository }}-${{ github.event.pull_request.number || github.event.issue.number }}
-      cancel-in-progress: true
+      group: lazy-carl-${{ github.repository }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.event.issue.number }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     # Which events to act on, and who may ask:
     # - PRs from this repository (forks get no secrets; a maintainer asks with @lazy-carl instead),
     #   not drafts, not bots;
@@ -67,7 +73,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: talaan-dev/lazy-carl
-          ref: v1
+          ref: ${{ inputs.rules_ref }}
           path: .lazy-carl
           persist-credentials: false
 
@@ -104,8 +110,13 @@ jobs:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ steps.app.outputs.token || github.token }}
           prompt: ${{ steps.prompt.outputs.text }}
+          # The action's own gates: new issues from anyone may be triaged, and a maintainer's mention
+          # may look at a fork PR (read as data; the checkout stays the default branch). The tools
+          # below are comment-only either way.
+          allowed_non_write_users: ${{ github.event_name == 'issues' && '*' || '' }}
+          allow_fork_prs: ${{ github.event_name == 'issue_comment' && 'true' || 'false' }}
           # Read the code and talk through gh; nothing that edits, pushes, merges or approves.
           claude_args: >-
             --max-turns 25
             --allowedTools "Read,Grep,Glob,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh search issues:*)"
-            --disallowedTools "Edit,Write,MultiEdit,NotebookEdit,WebFetch,Bash(git push:*),Bash(gh pr merge:*),Bash(gh pr review:*),Bash(gh pr close:*),Bash(gh issue close:*),Bash(gh api:*)"
+            --disallowedTools "Edit,Write,MultiEdit,NotebookEdit,WebFetch,Bash(git push:*),Bash(gh pr merge:*),Bash(gh pr review:*),Bash(gh pr close:*),Bash(gh issue close:*),Bash(gh api:*),Bash(env:*),Bash(printenv:*),Bash(set:*),Bash(export:*)"

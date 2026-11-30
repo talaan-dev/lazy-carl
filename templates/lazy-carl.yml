@@ -3,7 +3,8 @@
 name: lazy-carl
 on:
   pull_request:
-    types: [opened, ready_for_review, reopened, synchronize]
+    # Not on every push (each review costs up to 25 turns): ask again with "@lazy-carl review".
+    types: [opened, ready_for_review, reopened]
   issues:
     types: [opened]
   issue_comment:

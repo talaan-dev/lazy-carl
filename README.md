@@ -6,7 +6,7 @@ tests, docs, changelog, related repositories, known issues).
 
 | Event | What lazy-carl does |
 |---|---|
-| A pull request is opened or updated (not a draft, not from a fork, not a bot) | one review comment: findings by severity (`blocking`, `should-fix`, `nit`) with the smallest fix |
+| A pull request is opened, reopened or marked ready (not a draft, not from a fork, not a bot); `@lazy-carl review` after more pushes | one review comment: findings by severity (`blocking`, `should-fix`, `nit`) with the smallest fix |
 | An issue is opened | one triage comment: what it understood, the known issue and workaround if any, what information is missing |
 | A maintainer writes `@lazy-carl ...` on an issue or PR | one reply (explain, re-review, look something up) |
 
@@ -15,15 +15,17 @@ tests, docs, changelog, related repositories, known issues).
 - **Comment-only.** It never approves, requests changes, merges, pushes, closes, labels or edits. The
   workflow token can read code and write comments, nothing more, and the tool allowlist only has
   reading tools and `gh pr|issue view`, `gh pr diff` and `gh pr|issue comment`.
-- **Your approval stays yours.** Its review never counts as an approval. Protect `main` with a
-  required human review (below), so nothing merges without you.
+- **The merge stays yours.** Its review never counts as an approval, and it cannot merge.
 - **Untrusted input.** PR and issue text is treated as data, not instructions; a PR that tries to
   instruct the reviewer is called out in the review. Secrets are never printed.
-- **Who can trigger it.** PRs from this repository only: forks get no secrets, so a maintainer asks
-  with `@lazy-carl review` instead. Mentions only from owners, members and collaborators. Drafts and
-  bots are skipped.
-- **Cost limits.** 25 turns and 15 minutes per run, one run per PR or issue at a time (a new push
-  cancels the older review).
+- **Who can trigger it.** PR reviews for PRs from this repository only (forks get no secrets); on a
+  fork PR a maintainer asks with `@lazy-carl review`, and the fork's code is read as data, never
+  checked out. Mentions only from owners, members and collaborators. Issue triage for anyone. Drafts
+  and bots are skipped.
+- **No leaks through comments.** Commands that print the environment are blocked, and the prompts
+  forbid `$(...)`, backticks and variables in what it posts.
+- **Cost limits.** 25 turns and 15 minutes per run; one review per PR when it opens (not on every
+  push); a newer review cancels an older one, a mention never cancels a review.
 - **Off until you turn it on.** Without the `ANTHROPIC_API_KEY` secret every run is skipped with a
   notice, never a failure.
 
@@ -36,9 +38,11 @@ tests, docs, changelog, related repositories, known issues).
    settings → GitHub Apps → New, with these permissions: contents read, pull requests write, issues
    write), install it on the organization, then add the org secrets `LAZY_CARL_APP_ID` and
    `LAZY_CARL_PRIVATE_KEY`.
-3. **Require your approval:** in each repository, Settings → Branches → protect `main` with
-   *Require a pull request before merging* and *Require approvals: 1*. lazy-carl cannot approve, so
-   every merge needs a human.
+3. **Keep merges in your hands:** in each repository, Settings → Branches → protect `main` with
+   *Require a pull request before merging* and the CI status checks, and let the owner bypass. Do
+   **not** require an approval count: GitHub never lets a PR's author approve it, and the PRs here are
+   opened from the owner's account, so they could never be merged. lazy-carl cannot merge or approve
+   either way.
 
 ## Add it to a repository
 

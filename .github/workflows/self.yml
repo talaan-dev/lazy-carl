@@ -3,7 +3,7 @@
 name: lazy-carl
 on:
   pull_request:
-    types: [opened, ready_for_review, reopened, synchronize]
+    types: [opened, ready_for_review, reopened]
   issues:
     types: [opened]
   issue_comment:
@@ -15,4 +15,6 @@ permissions:
 jobs:
   lazy-carl:
     uses: ./.github/workflows/review.yml
+    with:
+      rules_ref: ${{ github.sha }}   # test the prompts as they are in this commit
     secrets: inherit
