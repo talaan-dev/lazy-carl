@@ -3,7 +3,7 @@
 name: lazy-carl
 on:
   pull_request:
-    # Not on every push (each review costs up to 25 turns): ask again with "@lazy-carl review".
+    # Not on every push (each review costs up to 25 turns): ask again with "@lazy-carl-bot review".
     types: [opened, ready_for_review, reopened]
   issues:
     types: [opened]
