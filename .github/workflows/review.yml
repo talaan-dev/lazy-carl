@@ -170,7 +170,7 @@ jobs:
             || grep -qE 'sk-ant-|gh[pousr]_[A-Za-z0-9]{20}|github_pat_|-----BEGIN [A-Z ]*PRIVATE KEY' "$f"; then
             echo "::error::the comment looks like it contains a secret; not posted"; exit 1
           fi
-          # Cut at 60 kB without splitting a UTF-8 character (iconv -c drops a broken tail).
-          head -c 60000 "$f" | iconv -f UTF-8 -t UTF-8 -c > "$f.post"
+          # Cut at 60 kB without splitting a UTF-8 character.
+          python3 -c 'import sys; d = open(sys.argv[1], "rb").read()[:60000]; open(sys.argv[2], "w", encoding="utf-8").write(d.decode("utf-8", "ignore"))' "$f" "$f.post"
           if [ "$IS_PR" = true ]; then gh pr comment "$NUMBER" --body-file "$f.post"
           else gh issue comment "$NUMBER" --body-file "$f.post"; fi
