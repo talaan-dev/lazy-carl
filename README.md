@@ -8,9 +8,9 @@ tests, docs, changelog, related repositories, known issues).
 
 | Event | What lazy-carl does |
 |---|---|
-| A pull request is opened, reopened or marked ready (not a draft, not from a fork, not a bot); `@lazy-carl review` after more pushes | one review comment: findings by severity (`blocking`, `should-fix`, `nit`) with the smallest fix |
+| A pull request is opened, reopened or marked ready (not a draft, not from a fork, not a bot); `@lazy-carl-bot review` after more pushes | one review comment: findings by severity (`blocking`, `should-fix`, `nit`) with the smallest fix |
 | An issue is opened | one triage comment: what it understood, the known issue and workaround if any, what information is missing |
-| A maintainer writes `@lazy-carl ...` on an issue or PR | one reply (explain, re-review, look something up) |
+| A maintainer writes `@lazy-carl-bot ...` on an issue or PR | one reply (explain, re-review, look something up) |
 
 ## Guardrails
 
@@ -20,8 +20,10 @@ tests, docs, changelog, related repositories, known issues).
 - **The merge stays yours.** Its review never counts as an approval, and it cannot merge.
 - **Untrusted input.** PR and issue text is treated as data, not instructions; a PR that tries to
   instruct the reviewer is called out in the review. Secrets are never printed.
+- **Mention it as `@lazy-carl-bot`.** `@lazy-carl` alone would notify an unrelated GitHub user;
+  the workflow accepts both spellings.
 - **Who can trigger it.** PR reviews for PRs from this repository only (forks get no secrets); on a
-  fork PR a maintainer asks with `@lazy-carl review`, and the fork's code is read as data, never
+  fork PR a maintainer asks with `@lazy-carl-bot review`, and the fork's code is read as data, never
   checked out. Mentions only from owners, members and collaborators. Issue triage for anyone. Drafts
   and bots are skipped.
 - **No leaks through comments.** Commands that print the environment are blocked, and the prompts
@@ -36,7 +38,7 @@ tests, docs, changelog, related repositories, known issues).
 1. **API key:** add an organization secret `ANTHROPIC_API_KEY` (Settings → Secrets and variables →
    Actions), visible to all repositories.
 2. **The bot's name (optional):** without this, comments come from `github-actions[bot]`. Create a
-   GitHub App named `lazy-carl` from [app-manifest.json](app-manifest.json) (Settings → Developer
+   GitHub App named `lazy-carl-bot` (`lazy-carl` is someone else's account) from [app-manifest.json](app-manifest.json) (Settings → Developer
    settings → GitHub Apps → New, with these permissions: contents read, pull requests write, issues
    write), install it on the organization, then add the org secrets `LAZY_CARL_APP_ID` and
    `LAZY_CARL_PRIVATE_KEY`. Upload [assets/lazy-carl.png](assets/lazy-carl.png) as the app's logo

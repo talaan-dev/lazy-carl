@@ -47,7 +47,7 @@ jobs:
         && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
     env:
       HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
-      HAS_APP: ${{ secrets.LAZY_CARL_APP_ID != '' }}
+      HAS_APP: ${{ secrets.LAZY_CARL_APP_ID != '' && secrets.LAZY_CARL_PRIVATE_KEY != '' }}
     steps:
       - name: No API key yet
         if: env.HAS_KEY != 'true'

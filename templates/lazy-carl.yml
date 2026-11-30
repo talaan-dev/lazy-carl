@@ -1,4 +1,4 @@
-# lazy-carl reviews PRs, triages issues and answers maintainers' @lazy-carl mentions (comment-only).
+# lazy-carl reviews PRs, triages issues and answers maintainers' @lazy-carl-bot mentions (comment-only).
 # https://github.com/talaan-dev/lazy-carl
 name: lazy-carl
 on:

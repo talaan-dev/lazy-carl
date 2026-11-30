@@ -1,5 +1,5 @@
 {
-  "name": "lazy-carl",
+  "name": "lazy-carl-bot",
   "url": "https://github.com/talaan-dev/lazy-carl",
   "description": "Comment-only review bot of the talaan-dev organization: reviews PRs, triages issues, answers maintainers' @lazy-carl mentions. Never approves, merges or pushes.",
   "public": false,
