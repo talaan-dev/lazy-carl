@@ -1,0 +1,111 @@
+# lazy-carl: review PRs, triage issues, answer maintainers' @lazy-carl mentions. Comment-only.
+# Called from each repository (see templates/lazy-carl.yml). Guardrails: README.md.
+name: lazy-carl
+on:
+  workflow_call:
+    secrets:
+      ANTHROPIC_API_KEY:
+        required: false
+      LAZY_CARL_APP_ID:
+        required: false
+      LAZY_CARL_PRIVATE_KEY:
+        required: false
+
+# Read the code, write comments. Nothing here can push, merge or approve.
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  lazy-carl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # One run per PR or issue at a time; a newer push cancels the older review.
+    concurrency:
+      group: lazy-carl-${{ github.repository }}-${{ github.event.pull_request.number || github.event.issue.number }}
+      cancel-in-progress: true
+    # Which events to act on, and who may ask:
+    # - PRs from this repository (forks get no secrets; a maintainer asks with @lazy-carl instead),
+    #   not drafts, not bots;
+    # - new issues from people (not bots);
+    # - comments mentioning @lazy-carl, only from owners, members and collaborators.
+    if: >-
+      (github.event_name == 'pull_request'
+        && github.event.pull_request.draft == false
+        && github.event.pull_request.head.repo.full_name == github.repository
+        && github.event.pull_request.user.type != 'Bot')
+      || (github.event_name == 'issues' && github.event.issue.user.type != 'Bot')
+      || (github.event_name == 'issue_comment'
+        && contains(github.event.comment.body, '@lazy-carl')
+        && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
+    env:
+      HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+      HAS_APP: ${{ secrets.LAZY_CARL_APP_ID != '' }}
+    steps:
+      - name: No API key yet
+        if: env.HAS_KEY != 'true'
+        run: echo "::notice::lazy-carl is installed but ANTHROPIC_API_KEY is not set; skipping."
+
+      - name: Bot identity (the lazy-carl GitHub App, when it exists)
+        id: app
+        if: env.HAS_KEY == 'true' && env.HAS_APP == 'true'
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.LAZY_CARL_APP_ID }}
+          private-key: ${{ secrets.LAZY_CARL_PRIVATE_KEY }}
+
+      - name: Check out the repository under review (read-only)
+        if: env.HAS_KEY == 'true'
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Load lazy-carl's rules
+        if: env.HAS_KEY == 'true'
+        uses: actions/checkout@v7
+        with:
+          repository: talaan-dev/lazy-carl
+          ref: v1
+          path: .lazy-carl
+          persist-credentials: false
+
+      - name: Pick the prompt
+        if: env.HAS_KEY == 'true'
+        id: prompt
+        env:
+          EVENT: ${{ github.event_name }}
+          NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+          IS_PR: ${{ github.event.issue.pull_request != null || github.event_name == 'pull_request' }}
+          COMMENT_URL: ${{ github.event.comment.html_url }}
+        run: |
+          set -euo pipefail
+          case "$EVENT" in
+            pull_request) f=review-pr.md; what="Pull request #$NUMBER in $GITHUB_REPOSITORY." ;;
+            issues)       f=triage-issue.md; what="Issue #$NUMBER in $GITHUB_REPOSITORY." ;;
+            issue_comment)
+              f=mention.md
+              kind=$([ "$IS_PR" = true ] && echo "pull request" || echo "issue")
+              what="The mention is $COMMENT_URL on $kind #$NUMBER in $GITHUB_REPOSITORY." ;;
+          esac
+          {
+            echo 'text<<LAZY_CARL_EOF'
+            cat ".lazy-carl/prompts/$f"
+            echo
+            echo "$what"
+            echo 'LAZY_CARL_EOF'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Review
+        if: env.HAS_KEY == 'true'
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ steps.app.outputs.token || github.token }}
+          prompt: ${{ steps.prompt.outputs.text }}
+          # Read the code and talk through gh; nothing that edits, pushes, merges or approves.
+          claude_args: >-
+            --max-turns 25
+            --allowedTools "Read,Grep,Glob,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh search issues:*)"
+            --disallowedTools "Edit,Write,MultiEdit,NotebookEdit,WebFetch,Bash(git push:*),Bash(gh pr merge:*),Bash(gh pr review:*),Bash(gh pr close:*),Bash(gh issue close:*),Bash(gh api:*)"
