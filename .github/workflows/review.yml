@@ -166,11 +166,15 @@ jobs:
           f=.lazy-carl-out/comment.md
           if [ ! -s "$f" ]; then echo "::notice::no comment written"; exit 0; fi
           [ -L "$f" ] && { echo "::error::comment file is a symlink"; exit 1; }
-          if grep -qF -- "$API_KEY" "$f" || grep -qF -- "$GH_TOKEN" "$f" \
-            || grep -qE 'sk-ant-|gh[pousr]_[A-Za-z0-9]{20}|github_pat_|-----BEGIN [A-Z ]*PRIVATE KEY' "$f"; then
-            echo "::error::the comment looks like it contains a secret; not posted"; exit 1
-          fi
           # Cut at 60 kB without splitting a UTF-8 character.
           python3 -c 'import sys; d = open(sys.argv[1], "rb").read()[:60000]; open(sys.argv[2], "w", encoding="utf-8").write(d.decode("utf-8", "ignore"))' "$f" "$f.post"
+          # The posted text is what's checked: the cut drops invalid bytes, which could rejoin a split
+          # secret (Patrick LOW-28). The original is checked too.
+          for t in "$f" "$f.post"; do
+            if grep -qF -- "$API_KEY" "$t" || grep -qF -- "$GH_TOKEN" "$t" \
+              || grep -qE 'sk-ant-|gh[pousr]_[A-Za-z0-9]{20}|github_pat_|-----BEGIN [A-Z ]*PRIVATE KEY' "$t"; then
+              echo "::error::the comment looks like it contains a secret; not posted"; exit 1
+            fi
+          done
           if [ "$IS_PR" = true ]; then gh pr comment "$NUMBER" --body-file "$f.post"
           else gh issue comment "$NUMBER" --body-file "$f.post"; fi
