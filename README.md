@@ -1,5 +1,7 @@
 # lazy-carl
 
+<img src="assets/lazy-carl.png" alt="lazy-carl, the review bot: a halftone face with glasses and a bubble tea" width="160" align="right">
+
 The review bot of the talaan-dev organization. It reviews like a lazy senior developer: the best code
 is the code never written, but a change is only done when every part it touches is done (callers,
 tests, docs, changelog, related repositories, known issues).
@@ -37,7 +39,8 @@ tests, docs, changelog, related repositories, known issues).
    GitHub App named `lazy-carl` from [app-manifest.json](app-manifest.json) (Settings → Developer
    settings → GitHub Apps → New, with these permissions: contents read, pull requests write, issues
    write), install it on the organization, then add the org secrets `LAZY_CARL_APP_ID` and
-   `LAZY_CARL_PRIVATE_KEY`.
+   `LAZY_CARL_PRIVATE_KEY`. Upload [assets/lazy-carl.png](assets/lazy-carl.png) as the app's logo
+   (Display information → Upload a logo), so its comments show this face.
 3. **Keep merges in your hands:** in each repository, Settings → Branches → protect `main` with
    *Require a pull request before merging* and the CI status checks, and let the owner bypass. Do
    **not** require an approval count: GitHub never lets a PR's author approve it, and the PRs here are
