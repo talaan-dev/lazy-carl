@@ -2,6 +2,12 @@
 
 `v1` is a moving tag: it points at the latest v1.x release. Pin a commit SHA for an immutable version.
 
+## v1.1.1 - 2026-11-30
+
+### Fixed
+- The step that drops symlinks from the checkout failed on GNU find (`-prune` next to `-delete`), so runs with an
+  API key stopped there. It now deletes every symlink outside `.lazy-carl/` with one `find -type l … -delete`.
+
 ## v1.1.0 - 2026-12-01
 
 ### Security (found by Patrick)
