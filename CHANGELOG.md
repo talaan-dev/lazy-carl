@@ -5,8 +5,8 @@
 ## v1.1.1 - 2026-11-30
 
 ### Fixed
-- The step that drops symlinks from the checkout failed on GNU find (`-prune` next to `-delete`), so runs with an API
-  key stopped there. It now deletes every symlink outside `.lazy-carl/` with one `find -type l … -delete`.
+- The step that drops symlinks from the checkout failed on GNU find (`-prune` next to `-delete`), so runs with an
+  API key stopped there. It now deletes every symlink outside `.lazy-carl/` with one `find -type l … -delete`.
 
 ## v1.1.0 - 2026-12-01
 
