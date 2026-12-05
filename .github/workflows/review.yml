@@ -60,21 +60,21 @@ jobs:
       - name: Bot identity (the lazy-carl GitHub App, when it exists)
         id: app
         if: env.HAS_KEY == 'true' && env.HAS_APP == 'true'
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
         with:
           app-id: ${{ secrets.LAZY_CARL_APP_ID }}
           private-key: ${{ secrets.LAZY_CARL_PRIVATE_KEY }}
 
       - name: Check out the repository under review (read-only)
         if: env.HAS_KEY == 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
           persist-credentials: false
 
       - name: Load lazy-carl's rules
         if: env.HAS_KEY == 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: talaan-dev/lazy-carl
           ref: ${{ inputs.rules_ref }}
@@ -135,7 +135,7 @@ jobs:
 
       - name: Review
         if: env.HAS_KEY == 'true'
-        uses: anthropics/claude-code-action@v1
+        uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           # Not used by the agent (it has no gh and no GitHub tools); the action needs one.
